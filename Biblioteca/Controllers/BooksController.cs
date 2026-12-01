@@ -18,21 +18,33 @@ public class BooksController : Controller
 
     // GET: BOOKS
     public async Task<IActionResult> Index(string? sortOrder, string? currentFilter,
-                                        string? searchString, int? pageNumber)
+                                        string? searchString, int? authorId, int? pageNumber)
     {
         ViewData["CurrentSort"] = sortOrder;
         ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
         ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
         ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
 
-        if (searchString != null) pageNumber = 1;
-        else searchString = currentFilter;
+        if (searchString != null)
+        {
+            pageNumber = 1;
+        }
+        else
+        {
+            searchString = currentFilter;
+        }
+
         ViewData["CurrentFilter"] = searchString;
+        ViewData["CurrentAuthor"] = authorId;
+        ViewData["AuthorFilter"] = new SelectList(_context.Author.OrderBy(a => a.LastName), "ID", "FullName", authorId);
 
         var books = _context.Book.AsQueryable();
 
         if (!string.IsNullOrEmpty(searchString))
             books = books.Where(b => b.Title.Contains(searchString));
+
+        if (authorId.HasValue)
+            books = books.Where(b => b.AuthorID == authorId.Value);
 
         books = sortOrder switch
         {
@@ -51,7 +63,7 @@ public class BooksController : Controller
                 b.Genre != null ? b.Genre.Name : "",
                 b.Price, b.Orders.Count));
 
-        const int pageSize = 9; // [V1] A4: 9 cărți pe pagină
+        const int pageSize = 9;
         return View(await PaginatedList<BookListItem>.CreateAsync(rows, pageNumber ?? 1, pageSize));
     }
     // GET: BOOKS/Details/5
