@@ -17,18 +17,33 @@ public class BooksController : Controller
     }
 
     // GET: BOOKS
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? sortOrder, string? searchString)
     {
-        var sw = Stopwatch.StartNew();
+        ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
+        ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
+        ViewData["CurrentFilter"] = searchString;
 
-        var rows = await _context.Book
-            .Select(b => new BookRow(b.Title,
-                b.Author!.FirstName + " " + b.Author.LastName,
-                b.Orders.Count))
+        var books = _context.Book.AsQueryable();
+
+        if (!string.IsNullOrEmpty(searchString))
+            books = books.Where(b => b.Title.Contains(searchString));
+
+        books = sortOrder switch
+        {
+            "title" => books.OrderBy(b => b.Title),
+            "title_desc" => books.OrderByDescending(b => b.Title),
+            "price" => books.OrderBy(b => b.Price),
+            "price_desc" => books.OrderByDescending(b => b.Price),
+            _ => books.OrderByDescending(b => b.Price) // [V2] B1: preț descrescător
+        };
+
+        var rows = await books
+            .Select(b => new BookListItem(b.ID, b.Title,
+                b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "",
+                b.Genre != null ? b.Genre.Name : "",
+                b.Price, b.Orders.Count))
             .ToListAsync();
 
-        sw.Stop();
-        _logger.LogInformation("Index D: {Ms} ms", sw.ElapsedMilliseconds);
         return View(rows);
     }
 
@@ -86,8 +101,8 @@ public class BooksController : Controller
             AuthorID = book.AuthorID,
             GenreID = book.GenreID
         };
-        ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", book.AuthorID);
-        ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", book.GenreID);
+        ViewData["AuthorID"] = new SelectList(_context.Author.OrderBy(a => a.LastName), "ID", "FullName");
+        ViewData["GenreID"] = new SelectList(_context.Genre.OrderBy(g => g.Name), "ID", "Name");
         return View(vm);
     }
 
