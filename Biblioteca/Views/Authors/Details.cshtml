@@ -40,6 +40,31 @@
             @Html.DisplayFor(model => model.Books)
         </dd>
     </dl>
+    <h4>Cărțile autorului</h4>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Titlu</th>
+                <th>Gen</th>
+                <th>Preț</th>
+                <th>Nr. comenzi</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in Model.Books)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@(book.Genre?.Name ?? "-")</td>
+                    <td>@book.Price.ToString("0.00")</td>
+                    <td>@book.Orders.Count</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+<p><strong>Număr total de comenzi:</strong> @Model.Books.Sum(b => b.Orders.Count)</p>
+<p><strong>Prețul mediu al cărților:</strong> @(((decimal)ViewData["AvgPrice"]!).ToString("0.00")) lei</p>
 </div>
 <div>
     <a asp-action="Edit" asp-route-id="@Model?.ID">Edit</a> |

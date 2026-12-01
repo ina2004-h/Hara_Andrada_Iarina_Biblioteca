@@ -21,17 +21,19 @@ public class AuthorsController : Controller
     // GET: AUTHORS/Details/5
     public async Task<IActionResult> Details(int? id)
     {
-        if (id == null)
-        {
-            return NotFound();
-        }
+        if (id == null) return NotFound();
 
         var author = await _context.Author
+            .Include(a => a.Books).ThenInclude(b => b.Genre)
+            .Include(a => a.Books).ThenInclude(b => b.Orders)
+            .AsNoTracking()
             .FirstOrDefaultAsync(m => m.ID == id);
-        if (author == null)
-        {
-            return NotFound();
-        }
+
+        if (author == null) return NotFound();
+
+        ViewData["AvgPrice"] = await _context.Book
+            .Where(b => b.AuthorID == id)
+            .AverageAsync(b => (decimal?)b.Price) ?? 0m;
 
         return View(author);
     }
