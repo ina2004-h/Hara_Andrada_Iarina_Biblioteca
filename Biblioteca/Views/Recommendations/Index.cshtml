@@ -1,0 +1,51 @@
+﻿@model List<Recommendation>
+<h2>Recomandări pentru cititorul @ViewBag.UserId</h2>
+<form method="get" class="mb-3">
+    <input name="userId" type="number" value="@ViewBag.UserId" />
+    <button type="submit" class="btn btn-primary btn-sm">Arată</button>
+</form>
+@if (Model.Count == 0)
+{
+    <p>Nicio recomandare. De ce?</p>
+}
+<ol>
+    @foreach (var r in Model)
+    {
+        <li>@r.Title <small class="text-muted">(scor @r.Score.ToString("0.00"))</small></li>
+    }
+</ol>
+
+// Program.cs
+builder.Services
+.AddPredictionEnginePool<BookRating, BookRatingPrediction>
+()
+.FromFile(modelName: "BookRecommender",
+filePath: "MLModels/BookRecommender.zip",
+watchForChanges: true);
+
+// Models/Recommendation.cs
+public record Recommendation(string Title, float Score);
+
+// Controllers/RecommendationsController.cs   (using Microsoft.Extensions.ML;)
+public class RecommendationsController(LibraryContext db,
+PredictionEnginePool<BookRating, BookRatingPrediction>
+pool) : Controller
+{
+public async Task<IActionResult>
+Index(int userId = 1)
+{
+var books = await db.Book.AsNoTracking()
+.Select(b => new { b.ID, b.Title }).ToListAsync();
+
+var top = books
+.Select(b => new Recommendation(b.Title,
+pool.Predict("BookRecommender",
+new BookRating { UserId = userId, BookId = b.ID }).Score))
+.Where(r => !float.IsNaN(r.Score))
+.OrderByDescending(r => r.Score)
+.Take(5).ToList();
+
+ViewBag.UserId = userId;
+return View(top);
+}
+}
